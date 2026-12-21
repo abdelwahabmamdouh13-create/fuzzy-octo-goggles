@@ -328,7 +328,7 @@
           <span class="text-xl sm:text-2xl text-[#8a641e] font-normal">&amp;</span>
           <span>رضوى</span>
         </h1>
-        <p class="text-sm font-semibold text-[#5d4316]">5 فبراير 2027 — 7:00 PM</p>
+        <p class="text-sm font-semibold text-[#5d4316]">5 فبراير 2027 — 7:00 AM</p>
         <p class="text-xs text-[#6d5838]">قاعة رويال نادي الجلاء مصر الجديدة</p>
       </div>
     </section>
@@ -367,7 +367,7 @@
           </div>
         </div>
         <div class="inline-flex items-center justify-center gap-2 rounded-full bg-[#fffaf2] border border-[#c89d45]/50 px-4 py-1.5 text-xs sm:text-sm font-bold text-[#5d4316] shadow-sm">
-          <span>5/2/2027 @ 7:00 PM</span>
+          <span>5/2/2027 @ 7:00 AM</span>
           <span class="text-[#9a7228]">•</span>
           <span>يوم الجمعة</span>
         </div>
@@ -381,7 +381,7 @@
         <h2 class="font-calligraphy text-2xl font-bold gold-text">برنامج الحفل</h2>
         <div class="rounded-xl bg-[#f9f1e2] p-4 space-y-1.5 text-sm">
           <p class="font-bold text-[#3c2f1f] text-base">الزفة / حفل الخطوبة</p>
-          <p class="text-[#6e5018]">5 فبراير 2027 — 7:00 PM</p>
+          <p class="text-[#6e5018]">5 فبراير 2027 — 7:00 AM</p>
           <p class="text-[#5d4c34]">قاعة رويال نادي الجلاء مصر الجديدة</p>
         </div>
       </section>
@@ -504,14 +504,14 @@
       const reopenCoverBtn = document.getElementById('reopenCoverBtn');
       const invitationAudio = document.getElementById('invitationAudio');
       const AUDIO_START_SECONDS = 67; // 1:07
-      let seekOnNextPlay = true;
+      let hasSeekedOnPlay = false;
 
-      function setAudioToStartOffset() {
+      function seekToStartOffset() {
         if (!invitationAudio) return;
         try {
           if (invitationAudio.readyState >= 1) {
             invitationAudio.currentTime = AUDIO_START_SECONDS;
-            seekOnNextPlay = false;
+            hasSeekedOnPlay = true;
           }
         } catch (err) {
           // Ignore seek errors before metadata is ready
@@ -519,35 +519,20 @@
       }
 
       if (invitationAudio) {
-        invitationAudio.addEventListener('loadedmetadata', () => {
-          if (seekOnNextPlay) setAudioToStartOffset();
-        }, { once: true });
-
+        invitationAudio.addEventListener('loadedmetadata', seekToStartOffset, { once: true });
         invitationAudio.addEventListener('playing', () => {
-          if (seekOnNextPlay) setAudioToStartOffset();
-        });
+          if (!hasSeekedOnPlay) seekToStartOffset();
+        }, { once: true });
       }
 
-      function playAudioFromOffset() {
+      function tryPlayAudioFromOffset() {
         if (!invitationAudio) return;
-        seekOnNextPlay = true;
         try {
-          setAudioToStartOffset();
+          seekToStartOffset();
           const playPromise = invitationAudio.play();
           if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {});
           }
-        } catch (err) {}
-      }
-
-      function stopAndResetAudio() {
-        if (!invitationAudio) return;
-        try {
-          invitationAudio.pause();
-          if (invitationAudio.readyState >= 1) {
-            invitationAudio.currentTime = AUDIO_START_SECONDS;
-          }
-          seekOnNextPlay = true;
         } catch (err) {}
       }
 
@@ -564,7 +549,7 @@
         gatefoldCover.classList.add('is-opening');
         invitationRoot.classList.add('invitation-unlocked');
         replayNamesSlowMo();
-        playAudioFromOffset();
+        tryPlayAudioFromOffset();
 
         setTimeout(() => {
           gatefoldCover.classList.add('is-hidden');
@@ -572,7 +557,6 @@
       }
 
       function closeInvitation() {
-        stopAndResetAudio();
         invitationRoot.classList.remove('invitation-unlocked');
         gatefoldCover.classList.remove('is-hidden');
         requestAnimationFrame(() => {
@@ -589,7 +573,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
 
-      const targetDate = new Date('2027-02-05T19:00:00').getTime();
+      const targetDate = new Date('2027-02-05T07:00:00').getTime();
       const cdDays = document.getElementById('cdDays');
       const cdHours = document.getElementById('cdHours');
       const cdMinutes = document.getElementById('cdMinutes');
