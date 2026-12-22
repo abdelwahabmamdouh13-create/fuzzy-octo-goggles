@@ -313,7 +313,7 @@
   <div id="invitationRoot" class="phone-frame">
 
     <!-- Hidden audio element -->
-    <audio id="invitationAudio" src="audio.mp3" preload="auto" loop></audio>
+    <audio id="invitationAudio" src="audio.mp3" preload="auto" loop playsinline></audio>
 
     <!-- 2. Curtain Reveal & Garden Courtyard Hero -->
     <section class="curtain-stage px-5 pt-10 pb-8 text-center">
@@ -329,7 +329,7 @@
           <span>رضوى</span>
         </h1>
         <p class="text-sm font-semibold text-[#5d4316]">5 فبراير 2027 — 7:00 PM</p>
-        <p class="text-xs text-[#6d5838]">قاعة رويال نادي الجلاء مصر الجديدة</p>
+        <p class="text-xs text-[#6d5838]" dir="ltr">El-Orouba, Sheraton Al Matar, El Nozha, Cairo Governorate 4471002</p>
       </div>
     </section>
 
@@ -382,27 +382,27 @@
         <div class="rounded-xl bg-[#f9f1e2] p-4 space-y-1.5 text-sm">
           <p class="font-bold text-[#3c2f1f] text-base">الزفة / حفل الخطوبة</p>
           <p class="text-[#6e5018]">5 فبراير 2027 — 7:00 PM</p>
-          <p class="text-[#5d4c34]">قاعة رويال نادي الجلاء مصر الجديدة</p>
+          <p class="text-[#5d4c34]" dir="ltr">El-Orouba, Sheraton Al Matar, El Nozha, Cairo Governorate 4471002</p>
         </div>
       </section>
 
       <!-- 6. Venue & Map Card -->
       <section class="reveal-section rounded-2xl bg-[#fffaf2] border border-[#c89d45]/45 p-5 space-y-3 text-center">
         <h2 class="font-calligraphy text-2xl font-bold gold-text">مكان الحفل</h2>
-        <p class="text-sm font-semibold text-[#4b3a24]">قاعة رويال نادي الجلاء مصر الجديدة</p>
+        <p class="text-xs sm:text-sm font-semibold text-[#4b3a24]" dir="ltr">El-Orouba, Sheraton Al Matar, El Nozha, Cairo Governorate 4471002</p>
 
         <div class="rounded-xl overflow-hidden border border-[#c89d45]/40 bg-[#efe6d6]">
           <iframe
-            title="خريطة قاعة رويال نادي الجلاء مصر الجديدة"
+            title="خريطة موقع الحفل"
             class="w-full h-44 border-0"
             loading="lazy"
             referrerpolicy="no-referrer-when-downgrade"
-            src="https://www.openstreetmap.org/export/embed.html?bbox=31.305%2C30.085%2C31.355%2C30.125&layer=mapnik&marker=30.105%2C31.330">
+            src="https://www.google.com/maps?q=El-Orouba,+Sheraton+Al+Matar,+El+Nozha,+Cairo+Governorate+4471002&output=embed">
           </iframe>
         </div>
 
         <a
-          href="https://www.google.com/maps/search/?api=1&query=%D9%82%D8%A7%D8%B9%D8%A9+%D8%B1%D9%88%D9%8A%D8%A7%D9%84+%D9%86%D8%A7%D8%AF%D9%8A+%D8%A7%D9%84%D8%AC%D9%84%D8%A7%D8%A1+%D9%85%D8%B5%D8%B1+%D8%A7%D9%84%D8%AC%D8%AF%D9%8A%D8%AF%D8%A9"
+          href="https://www.google.com/maps/search/?api=1&query=El-Orouba%2C+Sheraton+Al+Matar%2C+El+Nozha%2C+Cairo+Governorate+4471002"
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-l from-[#7d5b1c] via-[#b98f3d] to-[#967026] px-6 py-2.5 text-sm font-bold text-[#fffaf2] shadow hover:brightness-105 transition"
@@ -506,33 +506,63 @@
       const reopenCoverBtn = document.getElementById('reopenCoverBtn');
       const invitationAudio = document.getElementById('invitationAudio');
       const AUDIO_START_SECONDS = 67; // 1:07
-      let seekOnNextPlay = true;
+      let pendingStartSeek = false;
+      let hasAppliedInitialSeek = false;
 
-      function setAudioToStartOffset() {
-        if (!invitationAudio) return;
+      function canSeekToOffset() {
+        if (!invitationAudio) return false;
+        if (invitationAudio.seekable && invitationAudio.seekable.length > 0) {
+          const end = invitationAudio.seekable.end(invitationAudio.seekable.length - 1);
+          return end >= AUDIO_START_SECONDS;
+        }
+        return invitationAudio.readyState >= 1;
+      }
+
+      function applyAudioStartOffset(force) {
+        if (!invitationAudio) return false;
         try {
-          if (invitationAudio.readyState >= 1) {
-            invitationAudio.currentTime = AUDIO_START_SECONDS;
-            seekOnNextPlay = false;
-          }
-        } catch (err) {}
+          if (!force && hasAppliedInitialSeek) return true;
+          if (!canSeekToOffset()) return false;
+          invitationAudio.currentTime = AUDIO_START_SECONDS;
+          hasAppliedInitialSeek = true;
+          pendingStartSeek = false;
+          return true;
+        } catch (err) {
+          return false;
+        }
       }
 
       if (invitationAudio) {
         invitationAudio.addEventListener('loadedmetadata', () => {
-          if (seekOnNextPlay) setAudioToStartOffset();
-        }, { once: true });
+          if (pendingStartSeek) applyAudioStartOffset(true);
+        });
+
+        invitationAudio.addEventListener('canplay', () => {
+          if (pendingStartSeek) applyAudioStartOffset(true);
+        });
 
         invitationAudio.addEventListener('playing', () => {
-          if (seekOnNextPlay) setAudioToStartOffset();
+          if (pendingStartSeek && invitationAudio.currentTime < AUDIO_START_SECONDS - 1) {
+            applyAudioStartOffset(true);
+          }
+        });
+
+        invitationAudio.addEventListener('timeupdate', () => {
+          if (pendingStartSeek && invitationAudio.currentTime < AUDIO_START_SECONDS - 1) {
+            applyAudioStartOffset(true);
+          }
         });
       }
 
       function playAudioFromOffset() {
         if (!invitationAudio) return;
-        seekOnNextPlay = true;
+        pendingStartSeek = true;
+        hasAppliedInitialSeek = false;
         try {
-          setAudioToStartOffset();
+          if (invitationAudio.readyState === 0) {
+            invitationAudio.load();
+          }
+          applyAudioStartOffset(true);
           const playPromise = invitationAudio.play();
           if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {});
@@ -542,12 +572,13 @@
 
       function stopAndResetAudio() {
         if (!invitationAudio) return;
+        pendingStartSeek = false;
+        hasAppliedInitialSeek = false;
         try {
           invitationAudio.pause();
-          if (invitationAudio.readyState >= 1) {
+          if (canSeekToOffset()) {
             invitationAudio.currentTime = AUDIO_START_SECONDS;
           }
-          seekOnNextPlay = true;
         } catch (err) {}
       }
 
