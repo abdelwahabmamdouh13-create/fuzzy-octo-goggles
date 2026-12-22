@@ -313,7 +313,7 @@
   <div id="invitationRoot" class="phone-frame">
 
     <!-- Hidden audio element -->
-    <audio id="invitationAudio" src="audio.mp3" preload="auto" loop></audio>
+    <audio id="invitationAudio" src="audio.mp3" preload="auto" loop playsinline webkit-playsinline></audio>
 
     <!-- 2. Curtain Reveal & Garden Courtyard Hero -->
     <section class="curtain-stage px-5 pt-10 pb-8 text-center">
@@ -507,48 +507,66 @@
       const reopenCoverBtn = document.getElementById('reopenCoverBtn');
       const invitationAudio = document.getElementById('invitationAudio');
       const AUDIO_START_SECONDS = 67; // 1:07
-      let seekOnNextPlay = true;
+      let shouldSeekToOffset = false;
 
-      function setAudioToStartOffset() {
-        if (!invitationAudio) return;
+      function seekAudioToOffset() {
+        if (!invitationAudio) return false;
         try {
-          if (invitationAudio.readyState >= 1) {
+          const hasDuration = Number.isFinite(invitationAudio.duration) && invitationAudio.duration > AUDIO_START_SECONDS;
+          if (invitationAudio.readyState >= 1 && (!Number.isFinite(invitationAudio.duration) || hasDuration)) {
             invitationAudio.currentTime = AUDIO_START_SECONDS;
-            seekOnNextPlay = false;
+            return true;
           }
         } catch (err) {}
+        return false;
       }
 
       if (invitationAudio) {
         invitationAudio.addEventListener('loadedmetadata', () => {
-          if (seekOnNextPlay) setAudioToStartOffset();
-        }, { once: true });
+          if (shouldSeekToOffset) seekAudioToOffset();
+        });
+
+        invitationAudio.addEventListener('canplay', () => {
+          if (shouldSeekToOffset && invitationAudio.currentTime < 2) {
+            seekAudioToOffset();
+          }
+        });
 
         invitationAudio.addEventListener('playing', () => {
-          if (seekOnNextPlay) setAudioToStartOffset();
+          if (!shouldSeekToOffset) return;
+          if (invitationAudio.currentTime < AUDIO_START_SECONDS - 1) {
+            seekAudioToOffset();
+          }
+          shouldSeekToOffset = false;
         });
       }
 
       function playAudioFromOffset() {
         if (!invitationAudio) return;
-        seekOnNextPlay = true;
+        shouldSeekToOffset = true;
         try {
-          setAudioToStartOffset();
+          if (invitationAudio.readyState === 0) {
+            invitationAudio.load();
+          }
+          seekAudioToOffset();
           const playPromise = invitationAudio.play();
-          if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {});
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.then(() => {
+              if (shouldSeekToOffset && invitationAudio.currentTime < AUDIO_START_SECONDS - 1) {
+                seekAudioToOffset();
+              }
+              shouldSeekToOffset = false;
+            }).catch(() => {});
           }
         } catch (err) {}
       }
 
       function stopAndResetAudio() {
         if (!invitationAudio) return;
+        shouldSeekToOffset = false;
         try {
           invitationAudio.pause();
-          if (invitationAudio.readyState >= 1) {
-            invitationAudio.currentTime = AUDIO_START_SECONDS;
-          }
-          seekOnNextPlay = true;
+          seekAudioToOffset();
         } catch (err) {}
       }
 
